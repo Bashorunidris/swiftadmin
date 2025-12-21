@@ -197,6 +197,110 @@
             width: 20px;
             height: 20px;
         }
+
+        /* ===================================
+        Mobile Responsive Design
+        ================================== */
+
+        @media (max-width: 640px) {
+            body {
+                padding: 16px;
+                min-height: 100vh;
+            }
+
+            .login-container {
+                padding: 32px 20px;
+                border-radius: 16px;
+                max-width: 100%;
+            }
+
+            h1 {
+                font-size: 28px;
+                margin-bottom: 8px;
+            }
+
+            .subtitle {
+                font-size: 14px;
+                margin-bottom: 24px;
+            }
+
+            .admin-badge {
+                font-size: 13px;
+                padding: 6px 12px;
+                margin-bottom: 20px;
+            }
+
+            .icon {
+                width: 18px;
+                height: 18px;
+            }
+
+            .form-group {
+                margin-bottom: 18px;
+            }
+
+            label {
+                font-size: 13px;
+                margin-bottom: 6px;
+            }
+
+            input {
+                padding: 12px 14px;
+                font-size: 16px;
+                border-radius: 8px;
+            }
+
+            .btn-login {
+                padding: 14px;
+                font-size: 15px;
+                border-radius: 8px;
+                margin-top: 6px;
+            }
+
+            .error-message {
+                padding: 10px 14px;
+                font-size: 13px;
+                border-radius: 8px;
+                margin-bottom: 16px;
+            }
+
+            .warning-box {
+                padding: 10px 14px;
+                font-size: 12px;
+                border-radius: 8px;
+                margin-top: 16px;
+            }
+
+            .back-link {
+                margin-top: 18px;
+            }
+
+            .back-link a {
+                font-size: 13px;
+            }
+        }
+
+        @media (min-width: 641px) and (max-width: 1024px) {
+            .login-container {
+                padding: 40px;
+                max-width: 400px;
+            }
+
+            h1 {
+                font-size: 32px;
+            }
+
+            .subtitle {
+                font-size: 15px;
+            }
+        }
+
+        @media (min-width: 1025px) {
+            .login-container {
+                padding: 50px;
+                max-width: 450px;
+            }
+        }
     </style>
 </head>
 <body>

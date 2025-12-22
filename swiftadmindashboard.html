@@ -3312,11 +3312,16 @@
             }
 
             // Convert attachedMediaList to mediaArray format for 2swift.html
-            const mediaArray = attachedMediaList.map(media => ({
-                url: media.url,
-                type: media.type || (media.mediaType || 'image'),
-                thumbnail: media.thumbnail || undefined
-            })).filter(m => m.url); // Remove empty entries
+            const mediaArray = attachedMediaList.map(media => {
+                const item = {
+                    url: media.url,
+                    type: media.type || (media.mediaType || 'image')
+                };
+                if (media.thumbnail) {
+                    item.thumbnail = media.thumbnail;
+                }
+                return item;
+            }).filter(m => m.url); // Remove empty entries
 
             const post = {
                 title,

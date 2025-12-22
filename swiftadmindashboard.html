@@ -2253,6 +2253,9 @@
                         <input type="url" id="externalLink" placeholder="https://example.com/article">
                     </div>
 
+                    <!-- Attached Media Display -->
+                    <div id="attachedMediaContainer" class="form-group"></div>
+
                     <div class="form-actions">
                         <button type="button" onclick="closeCreatePostModal()" class="btn-secondary">Cancel</button>
                         <button type="submit" class="btn-primary">Publish Post</button>
@@ -2471,6 +2474,7 @@
         let allNews = [];
         let selectedMediaType = 'image';
         let uploadedMediaUrl = '';
+        let attachedMediaList = []; // Array to store multiple media items (images, videos, links)
 
         // ===================================
         // Initialization
@@ -2851,13 +2855,37 @@
                     </div>
 
                     <div style="margin-bottom: 2rem;">
-                        <h4 style="margin: 0 0 1rem 0; color: var(--text-secondary); text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.1em;">Content</h4>
-                        <div style="background: var(--bg-tertiary); padding: 1.5rem; border-radius: 8px; color: var(--text-primary);">
-                            <p style="margin: 0;">${news.content}</p>
-                        </div>
-                    </div>
+                         <h4 style="margin: 0 0 1rem 0; color: var(--text-secondary); text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.1em;">Content</h4>
+                         <div style="background: var(--bg-tertiary); padding: 1.5rem; border-radius: 8px; color: var(--text-primary);">
+                             <p style="margin: 0;">${news.content}</p>
+                         </div>
+                     </div>
 
-                    ${comments.length > 0 ? `
+                     ${news.attachedMedia && news.attachedMedia.length > 0 ? `
+                         <div style="margin-bottom: 2rem;">
+                             <h4 style="margin: 0 0 1rem 0; color: var(--text-secondary); text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.1em;">Attachments (${news.attachedMedia.length})</h4>
+                             <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 1rem;">
+                                 ${news.attachedMedia.map(media => `
+                                     <div style="position: relative; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; aspect-ratio: 1;">
+                                         ${media.type === 'image' ? `
+                                             <img src="${media.url}" style="width: 100%; height: 100%; object-fit: cover; cursor: pointer;" onclick="openMediaPreview('${media.url}', '${media.type}')">
+                                         ` : media.type === 'video' ? `
+                                             <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: var(--bg-secondary); cursor: pointer;" onclick="openMediaPreview('${media.url}', '${media.type}')">
+                                                 <span style="font-size: 2.5rem;">▶️</span>
+                                             </div>
+                                         ` : `
+                                             <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: var(--bg-secondary); cursor: pointer; flex-direction: column; gap: 0.5rem;" onclick="window.open('${media.url}', '_blank')">
+                                                 <span style="font-size: 2rem;">🔗</span>
+                                                 <span style="font-size: 0.7rem; color: var(--text-muted);">Link</span>
+                                             </div>
+                                         `}
+                                     </div>
+                                 `).join('')}
+                             </div>
+                         </div>
+                     ` : ''}
+
+                     ${comments.length > 0 ? `
                         <div>
                             <h4 style="margin: 0 0 1rem 0; color: var(--text-secondary); text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.1em;">Comments (${comments.length})</h4>
                             <div style="display: flex; flex-direction: column; gap: 1rem; max-height: 400px; overflow-y: auto;">
@@ -2934,6 +2962,8 @@
             document.getElementById('uploadPreview').innerHTML = '';
             document.getElementById('uploadProgress').style.display = 'none';
             uploadedMediaUrl = '';
+            attachedMediaList = []; // Reset attached media list
+            updateAttachedMediaDisplay();
             selectMediaType('image');
         }
 
@@ -3011,10 +3041,16 @@
         }
 
         async function handleFileUpload(file) {
-            // Validate file size (50MB max)
+            // Validate file size (50MB max per file)
             const maxSize = 50 * 1024 * 1024;
             if (file.size > maxSize) {
                 showToast('File size must be less than 50MB', 'error');
+                return;
+            }
+
+            // Check max attachments (10 max)
+            if (attachedMediaList.length >= 10) {
+                showToast('Maximum 10 attachments per post', 'error');
                 return;
             }
 
@@ -3062,12 +3098,27 @@
                     if (xhr.status === 200) {
                         const response = JSON.parse(xhr.responseText);
                         uploadedMediaUrl = response.secure_url;
+                        
+                        // Add to attached media list
+                        const mediaItem = {
+                            id: Date.now(),
+                            url: response.secure_url,
+                            type: file.type.startsWith('image/') ? 'image' : 'video',
+                            fileName: file.name,
+                            size: (file.size / 1024 / 1024).toFixed(2) // MB
+                        };
+                        
+                        attachedMediaList.push(mediaItem);
+                        updateAttachedMediaDisplay();
+                        
                         progressText.textContent = 'Upload complete!';
-                        showToast('Media uploaded successfully!', 'success');
+                        showToast('Media added to post!', 'success');
 
                         setTimeout(() => {
                             progressDiv.style.display = 'none';
                             progressFill.style.width = '0%';
+                            document.getElementById('uploadPreview').innerHTML = '';
+                            document.getElementById('mediaFile').value = '';
                         }, 2000);
                     } else {
                         showToast('Upload failed. Please try again.', 'error');
@@ -3090,6 +3141,64 @@
             }
         }
 
+        function updateAttachedMediaDisplay() {
+            const container = document.getElementById('attachedMediaContainer');
+            if (!container) return;
+
+            if (attachedMediaList.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+
+            container.innerHTML = `
+                <div style="background: var(--bg-tertiary); padding: 1rem; border-radius: 8px; margin-bottom: 1rem;">
+                    <h4 style="margin: 0 0 1rem 0; color: var(--text-secondary); font-size: 0.9rem; text-transform: uppercase;">Attached Media (${attachedMediaList.length})</h4>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 0.75rem;">
+                        ${attachedMediaList.map(media => `
+                            <div style="position: relative; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; aspect-ratio: 1;">
+                                ${media.type === 'image' ? `
+                                    <img src="${media.url}" style="width: 100%; height: 100%; object-fit: cover; cursor: pointer;" onclick="openMediaPreview('${media.url}', '${media.type}')">
+                                ` : media.type === 'video' ? `
+                                    <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: var(--bg-dark); cursor: pointer;" onclick="openMediaPreview('${media.url}', '${media.type}')">
+                                        <span style="font-size: 2rem;">▶️</span>
+                                    </div>
+                                ` : `
+                                    <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: var(--bg-dark); cursor: pointer;" onclick="window.open('${media.url}', '_blank')">
+                                        <span style="font-size: 2rem;">🔗</span>
+                                    </div>
+                                `}
+                                <button onclick="removeAttachment(${media.id})" style="position: absolute; top: 4px; right: 4px; background: rgba(255, 45, 85, 0.9); color: white; border: none; border-radius: 4px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 0.8rem; padding: 0; font-weight: bold;">×</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function removeAttachment(mediaId) {
+            attachedMediaList = attachedMediaList.filter(m => m.id !== mediaId);
+            updateAttachedMediaDisplay();
+            showToast('Attachment removed', 'success');
+        }
+
+        function openMediaPreview(url, type) {
+            if (type === 'link') {
+                window.open(url, '_blank');
+                return;
+            }
+
+            const modal = document.createElement('div');
+            modal.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.95); display: flex; align-items: center; justify-content: center; z-index: 6000; cursor: pointer;';
+            
+            const content = type === 'image' 
+                ? `<img src="${url}" style="max-width: 90%; max-height: 90%; border-radius: 8px;">`
+                : `<video src="${url}" controls style="max-width: 90%; max-height: 90%; border-radius: 8px;"></video>`;
+            
+            modal.innerHTML = content;
+            modal.addEventListener('click', () => modal.remove());
+            document.body.appendChild(modal);
+        }
+
         function setupFormHandlers() {
             document.getElementById('createPostForm').addEventListener('submit', async (e) => {
                 e.preventDefault();
@@ -3108,8 +3217,20 @@
                 return;
             }
 
-            if (selectedMediaType !== 'text' && selectedMediaType !== 'link' && !uploadedMediaUrl) {
-                showToast('Please upload media or switch to text/link mode', 'error');
+            // Handle external links in attachedMediaList
+            if (selectedMediaType === 'link' && externalLink) {
+                const linkItem = {
+                    id: Date.now(),
+                    url: externalLink,
+                    type: 'link',
+                    title: externalLink,
+                    icon: '🔗'
+                };
+                attachedMediaList.push(linkItem);
+            }
+
+            if (attachedMediaList.length === 0 && selectedMediaType !== 'text') {
+                showToast('Please add media, links, or switch to text-only mode', 'error');
                 return;
             }
 
@@ -3120,6 +3241,7 @@
                 mediaType: selectedMediaType,
                 mediaUrl: uploadedMediaUrl || '',
                 externalLink: externalLink || '',
+                attachedMedia: attachedMediaList, // Array of all attachments
                 authorId: 'admin',
                 authorName: sessionStorage.getItem('adminEmail').split('@')[0],
                 views: 0,
@@ -3131,7 +3253,7 @@
 
             try {
                 const docRef = await db.collection('news').add(post);
-                showToast('Post created successfully!', 'success');
+                showToast('Post created successfully with ' + attachedMediaList.length + ' attachment(s)!', 'success');
                 closeCreatePostModal();
 
                 // Add to local array

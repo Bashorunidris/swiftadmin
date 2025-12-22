@@ -3311,6 +3311,13 @@
                 return;
             }
 
+            // Convert attachedMediaList to mediaArray format for 2swift.html
+            const mediaArray = attachedMediaList.map(media => ({
+                url: media.url,
+                type: media.type || (media.mediaType || 'image'),
+                thumbnail: media.thumbnail || undefined
+            })).filter(m => m.url); // Remove empty entries
+
             const post = {
                 title,
                 content,
@@ -3318,7 +3325,8 @@
                 mediaType: selectedMediaType,
                 mediaUrl: uploadedMediaUrl || '',
                 externalLink: externalLink || '',
-                attachedMedia: attachedMediaList, // Array of all attachments
+                mediaArray: mediaArray, // For 2swift.html gallery
+                attachedMedia: attachedMediaList, // Keep for backwards compatibility
                 authorId: 'admin',
                 authorName: sessionStorage.getItem('adminEmail').split('@')[0],
                 views: 0,

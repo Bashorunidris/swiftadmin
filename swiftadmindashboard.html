@@ -2225,9 +2225,9 @@
                     </div>
 
                     <div id="mediaUploadSection" class="form-group">
-                        <label for="mediaFile">Upload Media</label>
+                        <label for="mediaFile">Upload Media (Multiple)</label>
                         <div class="upload-area" id="uploadArea">
-                            <input type="file" id="mediaFile" accept="image/*,video/*" style="display: none;">
+                            <input type="file" id="mediaFile" accept="image/*,video/*" multiple style="display: none;">
                             <div class="upload-placeholder">
                                 <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                     stroke-width="2">
@@ -2236,7 +2236,7 @@
                                     <line x1="12" y1="3" x2="12" y2="15"></line>
                                 </svg>
                                 <p>Click to upload or drag and drop</p>
-                                <span>PNG, JPG, MP4, MOV up to 50MB</span>
+                                <span>PNG, JPG, MP4, MOV up to 50MB each</span>
                             </div>
                             <div id="uploadPreview" class="upload-preview"></div>
                         </div>
@@ -2245,6 +2245,15 @@
                                 <div id="progressFill" class="progress-fill"></div>
                             </div>
                             <span id="progressText">Uploading... 0%</span>
+                        </div>
+                        
+                        <!-- Media Gallery & Cover Selection -->
+                        <div id="mediaGallery" style="display: none; margin-top: 1.5rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                                <h4 style="margin: 0; color: var(--text-primary);">Uploaded Media</h4>
+                                <span style="font-size: 0.9rem; color: var(--text-muted);">Click to select cover</span>
+                            </div>
+                            <div id="mediaItems" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 1rem;"></div>
                         </div>
                     </div>
 
@@ -2475,6 +2484,8 @@
         let selectedMediaType = 'image';
         let uploadedMediaUrl = '';
         let attachedMediaList = []; // Array to store multiple media items (images, videos, links)
+        let uploadedMediaFiles = [];  // Array to store multiple media files with metadata
+        let coverMediaIndex = 0;      // Index of the cover media (first media to display)
 
         // ===================================
         // Initialization
@@ -2962,7 +2973,11 @@
             document.getElementById('uploadPreview').innerHTML = '';
             document.getElementById('uploadProgress').style.display = 'none';
             uploadedMediaUrl = '';
+            uploadedMediaFiles = [];
+            coverMediaIndex = 0;
             attachedMediaList = []; // Reset attached media list
+            document.getElementById('mediaGallery').style.display = 'none';
+            document.getElementById('mediaItems').innerHTML = '';
             updateAttachedMediaDisplay();
             selectMediaType('image');
         }
@@ -3013,9 +3028,11 @@
             });
 
             fileInput.addEventListener('change', (e) => {
-                const file = e.target.files[0];
-                if (file) {
-                    handleFileUpload(file);
+                const files = e.target.files;
+                if (files && files.length > 0) {
+                    Array.from(files).forEach(file => {
+                        handleFileUpload(file);
+                    });
                 }
             });
 
@@ -3033,9 +3050,11 @@
                 e.preventDefault();
                 uploadArea.style.borderColor = 'var(--border)';
 
-                const file = e.dataTransfer.files[0];
-                if (file) {
-                    handleFileUpload(file);
+                const files = e.dataTransfer.files;
+                if (files && files.length > 0) {
+                    Array.from(files).forEach(file => {
+                        handleFileUpload(file);
+                    });
                 }
             });
         }
@@ -3049,30 +3068,83 @@
             }
 
             // Check max attachments (10 max)
-            if (attachedMediaList.length >= 10) {
+            if (uploadedMediaFiles.length >= 10) {
                 showToast('Maximum 10 attachments per post', 'error');
                 return;
             }
 
-            // Show preview
-            const preview = document.getElementById('uploadPreview');
+            // Store file data with preview
             const reader = new FileReader();
-
             reader.onload = (e) => {
-                if (file.type.startsWith('image/')) {
-                    preview.innerHTML = `<img src="${e.target.result}" style="width: 100%; max-height: 300px; object-fit: cover; border-radius: 8px;">`;
-                } else if (file.type.startsWith('video/')) {
-                    preview.innerHTML = `<video src="${e.target.result}" controls style="width: 100%; max-height: 300px; border-radius: 8px;"></video>`;
-                }
+                const fileData = {
+                    file: file,
+                    preview: e.target.result,
+                    type: file.type.startsWith('image/') ? 'image' : 'video',
+                    name: file.name,
+                    url: ''  // Will be filled after upload
+                };
+
+                uploadedMediaFiles.push(fileData);
+                
+                // Update gallery display
+                updateMediaGallery();
+                
+                // Upload to Cloudinary
+                uploadToCloudinary(file, uploadedMediaFiles.length - 1);
             };
 
             reader.readAsDataURL(file);
-
-            // Upload to Cloudinary
-            await uploadToCloudinary(file);
         }
 
-        async function uploadToCloudinary(file) {
+        function updateMediaGallery() {
+            const mediaItems = document.getElementById('mediaItems');
+            const mediaGallery = document.getElementById('mediaGallery');
+            
+            if (uploadedMediaFiles.length === 0) {
+                mediaGallery.style.display = 'none';
+                return;
+            }
+
+            mediaGallery.style.display = 'block';
+            
+            mediaItems.innerHTML = uploadedMediaFiles.map((media, index) => `
+                <div style="position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; cursor: pointer; border: ${coverMediaIndex === index ? '3px solid var(--primary)' : '2px solid var(--border)'}; transition: all 0.3s ease;" onclick="setCoverMedia(${index})">
+                    ${media.type === 'image' 
+                        ? `<img src="${media.preview}" style="width: 100%; height: 100%; object-fit: cover;">` 
+                        : `<div style="width: 100%; height: 100%; background: var(--bg-tertiary); display: flex; align-items: center; justify-content: center;">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--primary);">
+                                <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                                <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                            </svg>
+                        </div>`
+                    }
+                    ${coverMediaIndex === index ? `
+                        <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(255, 45, 85, 0.2); display: flex; align-items: center; justify-content: center;">
+                            <span style="background: var(--primary); color: white; padding: 0.25rem 0.75rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600;">COVER</span>
+                        </div>
+                    ` : ''}
+                    <button type="button" onclick="event.stopPropagation(); removeMedia(${index});" style="position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; background: rgba(255, 45, 85, 0.9); border: none; border-radius: 50%; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; padding: 0; line-height: 1;">×</button>
+                </div>
+            `).join('');
+        }
+
+        function setCoverMedia(index) {
+            coverMediaIndex = index;
+            updateMediaGallery();
+            showToast('Cover media updated', 'success');
+        }
+
+        function removeMedia(index) {
+            uploadedMediaFiles.splice(index, 1);
+            // Adjust cover index if necessary
+            if (coverMediaIndex >= uploadedMediaFiles.length && uploadedMediaFiles.length > 0) {
+                coverMediaIndex = uploadedMediaFiles.length - 1;
+            }
+            updateMediaGallery();
+            showToast('Media removed', 'success');
+        }
+
+        async function uploadToCloudinary(file, mediaIndex) {
             const progressDiv = document.getElementById('uploadProgress');
             const progressFill = document.getElementById('progressFill');
             const progressText = document.getElementById('progressText');
@@ -3099,6 +3171,11 @@
                         const response = JSON.parse(xhr.responseText);
                         uploadedMediaUrl = response.secure_url;
                         
+                        // Update the specific media file's URL
+                        if (mediaIndex !== undefined && uploadedMediaFiles[mediaIndex]) {
+                            uploadedMediaFiles[mediaIndex].url = response.secure_url;
+                        }
+                        
                         // Add to attached media list
                         const mediaItem = {
                             id: Date.now(),
@@ -3112,7 +3189,7 @@
                         updateAttachedMediaDisplay();
                         
                         progressText.textContent = 'Upload complete!';
-                        showToast('Media added to post!', 'success');
+                        showToast(`Media ${mediaIndex !== undefined ? mediaIndex + 1 : ''} uploaded!`, 'success');
 
                         setTimeout(() => {
                             progressDiv.style.display = 'none';
